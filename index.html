@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>琼中县空气质量实时监测</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; }
+  body {
+    background:#0a1622; color:#eaf4fb;
+    font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
+    overflow:hidden; display:flex; flex-direction:column;
+    padding:1.2vh 1.6vw;
+  }
+  header { display:flex; align-items:flex-end; justify-content:space-between; border-bottom:2px solid #1d3a52; padding-bottom:1vh; }
+  h1 { font-size:3.4vw; font-weight:700; letter-spacing:.04em; }
+  h1 .sub { display:block; font-size:1.05vw; font-weight:400; color:#7fa8c4; margin-top:.5vh; letter-spacing:.02em; }
+  .clockbox { text-align:right; }
+  #clock { font-size:2.6vw; font-weight:700; font-variant-numeric:tabular-nums; }
+  #datatime { font-size:1.15vw; color:#9fd0ee; margin-top:.3vh; }
+  #status { font-size:.95vw; color:#5f87a3; margin-top:.2vh; }
+  #status.err { color:#ff9d5c; }
+
+  .citybar {
+    display:flex; align-items:center; gap:2.2vw;
+    background:#0f2236; border:1px solid #1d3a52; border-radius:14px;
+    padding:1.4vh 1.8vw; margin-top:1.4vh;
+  }
+  .citybar .label { font-size:1.5vw; color:#9fd0ee; white-space:nowrap; }
+  .aqi-big { font-size:4.6vw; font-weight:800; line-height:1; font-variant-numeric:tabular-nums; }
+  .badge { font-size:1.5vw; font-weight:700; color:#06222b; border-radius:8px; padding:.35vh 1vw; white-space:nowrap; }
+  .citypoll { display:flex; gap:1.6vw; margin-left:auto; }
+  .poll { text-align:center; }
+  .poll .name { font-size:1.05vw; color:#7fa8c4; }
+  .poll .val { font-size:2vw; font-weight:700; font-variant-numeric:tabular-nums; }
+  .poll .val small { font-size:.85vw; color:#5f87a3; font-weight:400; }
+  .primary { font-size:1.2vw; color:#ffd97a; white-space:nowrap; }
+
+  .stations { display:flex; gap:1.6vw; margin-top:1.6vh; flex:1; min-height:0; }
+  .card {
+    flex:1; background:#0f2236; border:1px solid #1d3a52; border-radius:16px;
+    padding:1.8vh 1.8vw; display:flex; flex-direction:column;
+  }
+  .card h2 { font-size:2vw; font-weight:700; display:flex; align-items:center; gap:1vw; }
+  .card h2 .badge { font-size:1.25vw; }
+  .card .aqirow { display:flex; align-items:baseline; gap:1.2vw; margin:1vh 0 1.4vh; }
+  .card .aqi-big { font-size:6.2vw; }
+  .aqi-delta { font-size:1.5vw; color:#9fd0ee; }
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:1.2vh 1.2vw; margin-top:auto; }
+  .cell { background:#0a1a2b; border-radius:10px; padding:1vh .8vw; }
+  .cell .name { font-size:1.1vw; color:#7fa8c4; display:flex; justify-content:space-between; }
+  .cell .val { font-size:2.3vw; font-weight:700; font-variant-numeric:tabular-nums; margin-top:.3vh; }
+  .cell .val small { font-size:.85vw; color:#5f87a3; font-weight:400; }
+  .delta { font-size:1vw; font-weight:400; }
+  .up { color:#ff7a6b; } .down { color:#4ade80; } .flat { color:#5f87a3; }
+  .cell.over { outline:2px solid #ff7a6b; }
+  .cell.over .val { color:#ff9d8a; }
+  .target-note { font-size:.95vw; color:#5f87a3; margin-top:.8vh; }
+
+  .chartwrap { margin-top:1.6vh; background:#0f2236; border:1px solid #1d3a52; border-radius:14px; padding:1.2vh 1.8vw 1.4vh; }
+  .chartwrap .ct { font-size:1.25vw; color:#9fd0ee; display:flex; gap:2vw; align-items:baseline; }
+  .chartwrap .ct .legend { font-size:1vw; color:#7fa8c4; }
+  svg { width:100%; height:15vh; display:block; margin-top:.6vh; }
+  footer { margin-top:1vh; font-size:.9vw; color:#41657f; display:flex; justify-content:space-between; }
+
+  @media (orientation:portrait) {
+    body { overflow:auto; }
+    h1 { font-size:6vw; } h1 .sub { font-size:3vw; }
+    #clock { font-size:5.4vw; } #datatime { font-size:3vw; } #status { font-size:2.6vw; }
+    .stations { flex-direction:column; }
+    .aqi-big { font-size:11vw; } .card .aqi-big { font-size:15vw; }
+    .card h2 { font-size:4.6vw; } .badge { font-size:3.4vw; }
+    .poll .val { font-size:4.4vw; } .poll .name { font-size:2.8vw; }
+    .cell .val { font-size:5.4vw; } .cell .name { font-size:2.8vw; } .delta { font-size:2.6vw; }
+    .citybar { flex-wrap:wrap; } .citypoll { flex-wrap:wrap; margin-left:0; }
+    .chartwrap .ct { font-size:3.2vw; } svg { height:20vh; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>琼中黎族苗族自治县 · 空气质量实时监测
+    <span class="sub">数据来源：海南省生态环境质量发布系统（未经审核，仅供参考）· 每小时更新</span>
+  </h1>
+  <div class="clockbox">
+    <div id="clock">--:--:--</div>
+    <div id="datatime">数据时间：加载中…</div>
+    <div id="status">正在连接数据接口…</div>
+  </div>
+</header>
+
+<section class="citybar">
+  <div>
+    <div class="label">琼中县全县 AQI</div>
+    <div style="display:flex;align-items:center;gap:1vw;margin-top:.4vh;">
+      <span class="aqi-big" id="cityAqi">—</span>
+      <span class="badge" id="cityBadge">—</span>
+    </div>
+  </div>
+  <div class="primary" id="cityPrimary">首要污染物：—</div>
+  <div class="citypoll" id="cityPoll"></div>
+</section>
+
+<section class="stations" id="stations"></section>
+
+<section class="chartwrap">
+  <div class="ct"><span>近 24 小时趋势（琼中县）</span>
+    <span class="legend"><span style="color:#ffd97a;">—— AQI</span>&nbsp;&nbsp;<span style="color:#6bc4ff;">┄┄ PM2.5</span>&nbsp;&nbsp;<span id="chartInfo"></span></span>
+  </div>
+  <svg id="chart" preserveAspectRatio="none" viewBox="0 0 1000 200"></svg>
+</section>
+
+<footer>
+  <span>思源实验中学 · 琼中县党群服务中心 两个国控/省控空气自动监测站小时值</span>
+  <span>页面每 3 分钟自动刷新 · PM2.5 十一月目标值 14.5 μg/m³，超标数值标红</span>
+</footer>
+
+<script>
+var BASE = "https://hnsthb.hainan.gov.cn/hngxfb/dataservice/sjcl/api/21408wwfb/air";
+var CITY = "469030";
+var PM25_TARGET = 14.5;
+var POLLS = [
+  {k:"PM25", n:"PM2.5", u:"μg/m³"},
+  {k:"PM10", n:"PM10", u:"μg/m³"},
+  {k:"SO2",  n:"SO₂",  u:"μg/m³"},
+  {k:"NO2",  n:"NO₂",  u:"μg/m³"},
+  {k:"O3",   n:"O₃",   u:"μg/m³"},
+  {k:"CO",   n:"CO",   u:"mg/m³"}
+];
+
+function aqiLevel(aqi){
+  if (aqi===null||aqi===undefined||isNaN(aqi)) return {t:"—", c:"#33566e"};
+  if (aqi<=50)  return {t:"优", c:"#00e400"};
+  if (aqi<=100) return {t:"良", c:"#e8e23a"};
+  if (aqi<=150) return {t:"轻度污染", c:"#ff7e00"};
+  if (aqi<=200) return {t:"中度污染", c:"#ff3b30"};
+  if (aqi<=300) return {t:"重度污染", c:"#c86bff"};
+  return {t:"严重污染", c:"#ff5c8a"};
+}
+function num(v){
+  if (v===null||v===undefined||v===""||v==="-"||v==="—") return null;
+  var n = parseFloat(v); return isNaN(n)?null:n;
+}
+function fmt(v){ var n=num(v); return n===null?"—":(Math.round(n*10)/10).toString(); }
+function deltaHtml(cur, prev){
+  var c=num(cur), p=num(prev);
+  if (c===null||p===null) return '<span class="delta flat">—</span>';
+  var d = Math.round((c-p)*10)/10;
+  if (d>0) return '<span class="delta up">↑'+d+'</span>';
+  if (d<0) return '<span class="delta down">↓'+Math.abs(d)+'</span>';
+  return '<span class="delta flat">→0</span>';
+}
+function getJSON(url){
+  return fetch(url, {cache:"no-store"}).then(function(r){
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    return r.json();
+  });
+}
+function prevHourStr(jcsj){
+  var m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/.exec(jcsj);
+  if(!m) return null;
+  var d = new Date(+m[1], +m[2]-1, +m[3], +m[4], +m[5], +m[6]);
+  d.setHours(d.getHours()-1);
+  function p(x){ return (x<10?"0":"")+x; }
+  return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds());
+}
+
+function renderCity(city){
+  var aqi = num(city.AQI), lv = aqiLevel(aqi);
+  var el = document.getElementById("cityAqi");
+  el.textContent = aqi===null?"—":aqi;
+  el.style.color = lv.c;
+  var b = document.getElementById("cityBadge");
+  b.textContent = city.KQZLZK || lv.t;
+  b.style.background = lv.c;
+  var sy = city.SYWRW;
+  document.getElementById("cityPrimary").textContent = "首要污染物：" + ((!sy||sy==="—") ? "无" : sy);
+  var html = "";
+  POLLS.forEach(function(p){
+    html += '<div class="poll"><div class="name">'+p.n+'</div><div class="val">'+fmt(city[p.k])+' <small>'+p.u+'</small></div></div>';
+  });
+  document.getElementById("cityPoll").innerHTML = html;
+}
+
+function renderStations(curList, prevList){
+  var prevBy = {};
+  (prevList||[]).forEach(function(s){ prevBy[s.CDDM]=s; });
+  var html = "";
+  curList.forEach(function(s){
+    var aqi = num(s.AQI), lv = aqiLevel(aqi), pv = prevBy[s.CDDM] || {};
+    html += '<div class="card"><h2>'+s.CDMC+' <span class="badge" style="background:'+lv.c+'">'+(lv.t)+'</span></h2>';
+    html += '<div class="aqirow"><span class="aqi-big" style="color:'+lv.c+'">'+(aqi===null?"—":aqi)+'</span>' +
+            '<span class="aqi-delta">AQI 较上一小时 '+deltaHtml(s.AQI, pv.AQI)+'</span></div>';
+    html += '<div class="grid">';
+    POLLS.forEach(function(p){
+      var v = num(s[p.k]);
+      var over = (p.k==="PM25" && v!==null && v>PM25_TARGET) ? ' over' : '';
+      html += '<div class="cell'+over+'"><div class="name"><span>'+p.n+'</span>'+deltaHtml(s[p.k], pv[p.k])+'</div>' +
+              '<div class="val">'+fmt(s[p.k])+' <small>'+p.u+'</small></div></div>';
+    });
+    html += '</div>';
+    var pm = num(s.PM25);
+    if (pm!==null && pm>PM25_TARGET) html += '<div class="target-note" style="color:#ff9d8a;">⚠ PM2.5 已超过十一月目标值 14.5 μg/m³</div>';
+    html += '</div>';
+  });
+  document.getElementById("stations").innerHTML = html;
+}
+
+function renderChart(rows){
+  var svg = document.getElementById("chart");
+  if(!rows || !rows.length){ svg.innerHTML=""; return; }
+  var W=1000, H=200, PL=46, PR=10, PT=16, PB=24;
+  var iw = W-PL-PR, ih = H-PT-PB;
+  var aqi = rows.map(function(r){ return num(r.AQI); });
+  var pm  = rows.map(function(r){ return num(r.PM25); });
+  var all = aqi.concat(pm).filter(function(x){ return x!==null; });
+  var max = Math.max.apply(null, all.concat([50]));
+  max = Math.ceil(max*1.15/10)*10;
+  function X(i){ return PL + iw*(rows.length===1?0:i/(rows.length-1)); }
+  function Y(v){ return PT + ih*(1 - v/max); }
+  var out = "";
+  [0, 0.5, 1].forEach(function(f){
+    var y = PT + ih*f;
+    out += '<line x1="'+PL+'" y1="'+y+'" x2="'+(W-PR)+'" y2="'+y+'" stroke="#1d3a52" stroke-width="1"/>';
+    out += '<text x="'+(PL-6)+'" y="'+(y+4)+'" fill="#5f87a3" font-size="13" text-anchor="end">'+Math.round(max*(1-f))+'</text>';
+  });
+  function path(vals, color, dash){
+    var d="", started=false;
+    vals.forEach(function(v,i){
+      if(v===null) { started=false; return; }
+      d += (started?"L":"M")+X(i).toFixed(1)+","+Y(v).toFixed(1)+" ";
+      started=true;
+    });
+    return d? '<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="2.5" '+(dash?'stroke-dasharray="7 5"':'')+'/>' : "";
+  }
+  out += path(pm, "#6bc4ff", true);
+  out += path(aqi, "#ffd97a", false);
+  var maxI=-1, minI=-1;
+  aqi.forEach(function(v,i){ if(v===null) return; if(maxI<0||v>aqi[maxI]) maxI=i; if(minI<0||v<aqi[minI]) minI=i; });
+  if(maxI>=0) out += '<text x="'+X(maxI)+'" y="'+(Y(aqi[maxI])-6)+'" fill="#ffd97a" font-size="14" text-anchor="middle">最高 '+aqi[maxI]+'</text>';
+  if(minI>=0) out += '<text x="'+X(minI)+'" y="'+(Y(aqi[minI])+18)+'" fill="#9fd0ee" font-size="14" text-anchor="middle">最低 '+aqi[minI]+'</text>';
+  rows.forEach(function(r,i){
+    if(i%4===0 || i===rows.length-1)
+      out += '<text x="'+X(i)+'" y="'+(H-6)+'" fill="#5f87a3" font-size="12" text-anchor="middle">'+(r.SJ||"")+'</text>';
+  });
+  svg.innerHTML = out;
+  if(maxI>=0) document.getElementById("chartInfo").textContent = "AQI 最高 "+aqi[maxI]+" · 最低 "+aqi[minI];
+}
+
+var lastJCSJ = null;
+function refresh(){
+  var status = document.getElementById("status");
+  getJSON(BASE+"/getListData?type=CSSK").then(function(res){
+    var data = res.data || {};
+    var jcsj = data.JCSJ;
+    var city = null;
+    (data.list||[]).forEach(function(r){ if(String(r.CDDM)===CITY) city=r; });
+    if(city) renderCity(city);
+    document.getElementById("datatime").textContent = "数据时间：" + (data.SJ || jcsj || "—");
+    var prev = prevHourStr(jcsj);
+    var calls = [ getJSON(BASE+"/getSiteCityData?CDDM="+CITY+"&type=CSSK&JCSJ="+encodeURIComponent(jcsj)) ];
+    if(prev) calls.push(getJSON(BASE+"/getSiteCityData?CDDM="+CITY+"&type=CSSK&JCSJ="+encodeURIComponent(prev)).catch(function(){ return null; }));
+    else calls.push(Promise.resolve(null));
+    calls.push(getJSON(BASE+"/getSiteHourChangeData?CDDM="+CITY+"&type=CSSK&JCSJ="+encodeURIComponent(jcsj)).catch(function(){ return null; }));
+    return Promise.all(calls).then(function(rs){
+      renderStations((rs[0]&&rs[0].data)||[], (rs[1]&&rs[1].data)||[]);
+      if(rs[2]&&rs[2].data) renderChart(rs[2].data);
+      lastJCSJ = jcsj;
+      status.textContent = "已更新 · 每 3 分钟自动刷新";
+      status.className = "";
+    });
+  }).catch(function(e){
+    status.textContent = "数据连接异常，正在重试（保留上次数据）";
+    status.className = "err";
+  });
+}
+
+function tick(){
+  var d = new Date();
+  function p(x){ return (x<10?"0":"")+x; }
+  document.getElementById("clock").textContent = p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds());
+}
+setInterval(tick, 1000); tick();
+refresh();
+setInterval(refresh, 3*60*1000);
+</script>
+</body>
+</html>
