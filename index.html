@@ -10,7 +10,8 @@
   body {
     background:#0a1622; color:#eaf4fb;
     font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
-    overflow:hidden; display:flex; flex-direction:column;
+    overflow-y:auto; overflow-x:hidden; display:flex; flex-direction:column;
+    min-height:100vh;
     padding:1.2vh 1.6vw;
   }
   header { display:flex; align-items:flex-end; justify-content:space-between; border-bottom:2px solid #1d3a52; padding-bottom:1vh; }
@@ -37,9 +38,9 @@
   .poll .val small { font-size:.85vw; color:#5f87a3; font-weight:400; }
   .primary { font-size:1.2vw; color:#ffd97a; white-space:nowrap; }
 
-  .stations { display:flex; gap:1.6vw; margin-top:1.6vh; flex:1; min-height:0; }
+  .stations { display:grid; grid-template-columns:1fr 1fr; gap:1.6vw; margin-top:1.6vh; }
   .card {
-    flex:1; background:#0f2236; border:1px solid #1d3a52; border-radius:16px;
+    min-width:0; background:#0f2236; border:1px solid #1d3a52; border-radius:16px;
     padding:1.8vh 1.8vw; display:flex; flex-direction:column;
   }
   .card h2 { font-size:2vw; font-weight:700; display:flex; align-items:center; gap:1vw; }
@@ -68,7 +69,7 @@
     body { overflow:auto; }
     h1 { font-size:6vw; } h1 .sub { font-size:3vw; }
     #clock { font-size:5.4vw; } #datatime { font-size:3vw; } #status { font-size:2.6vw; }
-    .stations { flex-direction:column; }
+    .stations { grid-template-columns:1fr; }
     .aqi-big { font-size:11vw; } .card .aqi-big { font-size:15vw; }
     .card h2 { font-size:4.6vw; } .badge { font-size:3.4vw; }
     .poll .val { font-size:4.4vw; } .poll .name { font-size:2.8vw; }
