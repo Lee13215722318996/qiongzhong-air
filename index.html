@@ -40,6 +40,7 @@
   .primary { font-size:1.2vw; color:#ffd97a; white-space:nowrap; }
 
   .stations { display:grid; grid-template-columns:1fr 1fr; gap:1.6vw; margin-top:1.6vh; }
+  #stationtime { color:#ffb35c; font-size:1.05vw; margin-top:1.4vh; }
   .card {
     min-width:0; background:#0f2236; border:1px solid #1d3a52; border-radius:16px;
     padding:1.8vh 1.8vw; display:flex; flex-direction:column;
@@ -102,6 +103,8 @@
   <div class="primary" id="cityPrimary">首要污染物：—</div>
   <div class="citypoll" id="cityPoll"></div>
 </section>
+
+<div id="stationtime" style="display:none"></div>
 
 <section class="stations" id="stations"></section>
 
@@ -245,7 +248,7 @@ function renderChart(rows){
   /* 目标值横线 */
   var ty = Y(PM25_TARGET);
   out += '<line x1="'+PL+'" y1="'+ty+'" x2="'+(W-PR)+'" y2="'+ty+'" stroke="#ff7a6b" stroke-width="2" stroke-dasharray="8 5"/>';
-  out += '<text x="'+(W-PR-4)+'" y="'+(ty-6)+'" fill="#ff9d8a" font-size="14" text-anchor="end">目标值 '+PM25_TARGET+'</text>';
+  out += '<text x="'+(W-PR-4)+'" y="'+(ty-6)+'" fill="#ff9d8a" font-size="14" text-anchor="end">警戒值 '+PM25_TARGET+'</text>';
   /* PM2.5 曲线 */
   var d="", started=false;
   pm.forEach(function(v,i){
@@ -267,6 +270,9 @@ function renderChart(rows){
 }
 
 var lastJCSJ = null;
+function fetchSite(j){
+  return getJSON(BASE+"/getSiteCityData?CDDM="+CITY+"&type=CSSK&JCSJ="+encodeURIComponent(j)).then(function(r){ return (r&&r.data)||[]; }).catch(function(){ return []; });
+}
 function refresh(){
   var status = document.getElementById("status");
   getJSON(BASE+"/getListData?type=CSSK").then(function(res){
@@ -276,17 +282,39 @@ function refresh(){
     (data.list||[]).forEach(function(r){ if(String(r.CDDM)===CITY) city=r; });
     if(city) renderCity(city);
     document.getElementById("datatime").textContent = "数据时间：" + (data.SJ || jcsj || "—");
-    var prev = prevHourStr(jcsj);
-    var calls = [ getJSON(BASE+"/getSiteCityData?CDDM="+CITY+"&type=CSSK&JCSJ="+encodeURIComponent(jcsj)) ];
-    if(prev) calls.push(getJSON(BASE+"/getSiteCityData?CDDM="+CITY+"&type=CSSK&JCSJ="+encodeURIComponent(prev)).catch(function(){ return null; }));
-    else calls.push(Promise.resolve(null));
-    calls.push(getJSON(BASE+"/getSiteHourChangeData?CDDM="+CITY+"&type=CSSK&JCSJ="+encodeURIComponent(jcsj)).catch(function(){ return null; }));
-    return Promise.all(calls).then(function(rs){
-      renderStations((rs[0]&&rs[0].data)||[], (rs[1]&&rs[1].data)||[]);
-      if(rs[2]&&rs[2].data) renderChart(rs[2].data);
-      lastJCSJ = jcsj;
-      status.textContent = "已更新 · 每 3 分钟自动刷新";
-      status.className = "";
+    var chartP = getJSON(BASE+"/getSiteHourChangeData?CDDM="+CITY+"&type=CSSK&JCSJ="+encodeURIComponent(jcsj)).then(function(r){ return r&&r.data; }).catch(function(){ return null; });
+    /* 站点明细常比全县数据晚发布：最新一期站点为空时，逐小时往回找最近一期有数据的 */
+    var tries = [jcsj];
+    var tp = jcsj;
+    for(var i=0;i<3;i++){ tp = prevHourStr(tp); if(!tp) break; tries.push(tp); }
+    var found = null;
+    var chain = Promise.resolve();
+    tries.forEach(function(t){
+      chain = chain.then(function(){
+        if(found) return null;
+        return fetchSite(t).then(function(list){ if(list && list.length) found = { jcsj:t, list:list }; });
+      });
+    });
+    return chain.then(function(){
+      var usedJ = found ? found.jcsj : jcsj;
+      var usedList = found ? found.list : [];
+      var prevJ = prevHourStr(usedJ);
+      var prevP = prevJ ? fetchSite(prevJ) : Promise.resolve([]);
+      return Promise.all([prevP, chartP]).then(function(rs){
+        renderStations(usedList, rs[0]||[]);
+        var note = document.getElementById("stationtime");
+        if(found && usedJ !== jcsj){
+          note.textContent = "站点数据时间：" + usedJ.slice(0,13) + " 时（最新一期站点明细尚未发布，先显示最近一期）";
+          note.style.display = "";
+        } else {
+          note.textContent = "";
+          note.style.display = "none";
+        }
+        if(rs[1]) renderChart(rs[1]);
+        lastJCSJ = jcsj;
+        status.textContent = "已更新 · 每 3 分钟自动刷新";
+        status.className = "";
+      });
     });
   }).catch(function(e){
     status.textContent = "数据连接异常，正在重试（保留上次数据）";
