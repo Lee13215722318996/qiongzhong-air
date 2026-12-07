@@ -110,20 +110,20 @@
 
 <section class="chartwrap">
   <div class="ct"><span>近 24 小时 PM2.5 趋势（琼中县）</span>
-    <span class="legend"><span style="color:#6bc4ff;">—— PM2.5</span>&nbsp;&nbsp;<span style="color:#ff7a6b;">┄┄ 十一月警戒值 14.2</span>&nbsp;&nbsp;<span id="chartInfo"></span></span>
+    <span class="legend"><span style="color:#6bc4ff;">—— PM2.5</span>&nbsp;&nbsp;<span style="color:#ff7a6b;">┄┄ 十二月目标值 17.2</span>&nbsp;&nbsp;<span id="chartInfo"></span></span>
   </div>
   <svg id="chart" preserveAspectRatio="none" viewBox="0 0 1000 200"></svg>
 </section>
 
 <footer>
   <span>思源实验中学 · 琼中县党群服务中心 两个空气自动监测站小时值</span>
-  <span>页面每 3 分钟自动刷新 · PM2.5 十一月警戒值 14.2 μg/m³</span>
+  <span>页面每 3 分钟自动刷新 · PM2.5 十二月目标值 17.2 μg/m³</span>
 </footer>
 
 <script>
 var BASE = "https://hnsthb.hainan.gov.cn/hngxfb/dataservice/sjcl/api/21408wwfb/air";
 var CITY = "469030";
-var PM25_TARGET = 14.2;
+var PM25_TARGET = 17.2;
 /* 站点卡指标格顺序：第一格是 AQI，其余依次排列（PM2.5 已提为大数字） */
 var GRID = [
   {k:"AQI",  n:"AQI",  u:""},
@@ -153,7 +153,7 @@ function aqiLevel(aqi){
   return {t:"严重污染", c:"#ff5c8a"};
 }
 function pm25Color(v){
-  /* 大数字配色：正常绿色，超过警戒值（14.2）变黄色 */
+  /* 大数字配色：正常绿色，超过十二月目标值（17.2）变黄色 */
   if (v===null||v===undefined||isNaN(v)) return "#33566e";
   if (v>PM25_TARGET) return "#ffd97a";
   return "#00e400";
@@ -220,8 +220,8 @@ function renderStations(curList, prevList){
               '<div class="val">'+fmt(s[p.k])+(p.u?' <small>'+p.u+'</small>':'')+'</div></div>';
     });
     html += '</div>';
-    if (pm!==null && pm>PM25_TARGET) html += '<div class="target-note over">⚠ PM2.5 已超过十一月警戒值 14.2 μg/m³</div>';
-    else html += '<div class="target-note">PM2.5 十一月警戒值 14.2 μg/m³</div>';
+    if (pm!==null && pm>PM25_TARGET) html += '<div class="target-note over">⚠ PM2.5 已超过十二月目标值 17.2 μg/m³</div>';
+    else html += '<div class="target-note">PM2.5 十二月目标值 17.2 μg/m³</div>';
     html += '</div>';
   });
   document.getElementById("stations").innerHTML = html;
